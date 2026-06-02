@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UFO Coordinates</title>
+<style>
+:root {
+  --bg-dark: #020617;
+  --panel-bg: #1e293b;
+  --text-main: #f8fafc;
+  --kw-color: #c084fc;
+  --var-color: #38bdf8;
+  --type-color: #fbbf24;
+  --num-color: #f472b6;
+  --sym-color: #94a3b8;
+  --x-axis: #ef4444;
+  --z-axis: #3b82f6;
+}
+
+body {
+  margin: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: row;
+  background-color: var(--bg-dark);
+  font-family: 'Courier New', Courier, monospace;
+  color: var(--text-main);
+  overflow: hidden;
+  user-select: none;
+}
+
+/* Верхняя/Левая панель управления */
+.editor {
+  width: 450px;
+  max-width: 100%;
+  background-color: var(--panel-bg);
+  border-right: 4px solid #334155;
+  display: flex;
+  flex-direction: column;
+  padding: 30px 20px;
+  box-sizing: border-box;
+  justify-content: center;
+  z-index: 10;
+  flex-shrink: 0;
+}
+
+.code-block {
+  background: #020617;
+  padding: 20px 15px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 15px rgba(0,0,0,0.5);
+  margin-bottom: 20px;
+  overflow-x: auto;
+}
+
+.line {
+  font-size: 18px;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.kw { color: var(--kw-color); font-weight: bold; }
+.var { color: var(--var-color); }
+.type { color: var(--type-color); }
+.sym { color: var(--sym-color); }
+
+.input-num {
+  background: #1e293b;
+  border: 2px solid #334155;
+  border-radius: 6px;
+  color: var(--num-color);
+  font-family: inherit;
+  font-size: 18px;
+  width: 55px;
+  outline: none;
+  text-align: center;
+  font-weight: bold;
+}
+
+.x-input { border-bottom: 3px solid var(--x-axis); }
+.z-input { border-bottom: 3px solid var(--z-axis); }
+
+.apply-btn {
+  background: #22c55e;
+  color: white;
+  border: none;
+  padding: 12px 35px;
+  font-size: 24px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: 0.2s;
+  align-self: center;
+  width: 100%;
+  max-width: 200px;
+}
+
+.apply-btn:hover { background: #16a34a; transform: scale(1.05); }
+
+/* Область радара */
+.viewport {
+  flex: 1;
+  position: relative;
+  background: #0f172a;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+/* Абсолютно резиновая сетка */
+.grid-container {
+  position: relative;
+  width: 100%;
+  max-width: 550px;
+  aspect-ratio: 1 / 1;
+  border: 1px solid rgba(255,255,255,0.05);
+}
+
+.grid-lines {
+  position: absolute;
+  width: 100%; height: 100%;
+  background-image:
+    linear-gradient(to right, rgba(255,255,255,0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255,255,255,0.08) 1px, transparent 1px);
+  background-size: 10% 10%;
+  background-position: center center;
+}
+
+.axis {
+  position: absolute;
+  background: white;
+  z-index: 2;
+}
+.axis-x {
+  width: 100%; height: 2px;
+  top: 50%; left: 0;
+  background: var(--x-axis);
+  box-shadow: 0 0 10px var(--x-axis);
+}
+.axis-z {
+  width: 2px; height: 100%;
+  left: 50%; top: 0;
+  background: var(--z-axis);
+  box-shadow: 0 0 10px var(--z-axis);
+}
+
+.label {
+  position: absolute;
+  font-size: 12px;
+  font-weight: bold;
+  color: #94a3b8;
+  transform: translate(-50%, -50%);
+}
+
+/* Статические объекты на карте */
+.space-object {
+  position: absolute;
+  width: 10%; height: 10%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 5vmin;
+  max-font-size: 40px;
+  z-index: 5;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 4px 6px rgba(0,0,0,0.3));
+}
+
+/* Управляемый НЛО */
+#ufo {
+  position: absolute;
+  top: 50%; left: 50%;
+  width: 12%; height: 12%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 7vmin;
+  max-font-size: 50px;
+  z-index: 10;
+  transition: all 0.6s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+  filter: drop-shadow(0 5px 10px rgba(0,0,0,0.5));
+}
+
+.axis-name {
+  position: absolute;
+  font-weight: bold;
+  font-size: 18px;
+}
+
+/* АДАПТИВНОСТЬ ПОД МОБИЛКИ (Вертикальный экран) */
+@media (max-width: 900px) {
+  body {
+    flex-direction: column;
+  }
+  
+  .editor {
+    width: 100%;
+    border-right: none;
+    border-bottom: 4px solid #334155;
+    padding: 15px 20px;
+  }
+
+  .viewport {
+    flex: 1;
+    padding: 15px;
+  }
+
+  .grid-container {
+    /* Сетка выберет меньшее значение, чтобы точно влезть и по ширине, и по высоте */
+    width: min(85vw, 52vh);
+  }
+}
+</style>
+</head>
+<body>
+
+<div class="editor">
+  <div class="code-block">
+    <div class="line">
+      <span class="kw">local</span>
+      <span class="var">offset</span>
+      <span class="sym">=</span>
+      <span class="type">CFrame</span><span class="sym">.</span><span class="type">new</span><span class="sym">(</span>
+      <input type="number" id="inX" class="input-num x-input" value="0">
+      <span class="sym">,</span>
+      <input type="number" id="inZ" class="input-num z-input" value="0">
+      <span class="sym">)</span>
+    </div>
+  </div>
+
+  <button class="apply-btn" onclick="moveUFO()">🚀</button>
+</div>
+
+<div class="viewport">
+  <div class="grid-container" id="mainGrid">
+    <div class="grid-lines"></div>
+
+    <div class="axis axis-x"></div>
+    <div class="axis axis-z"></div>
+
+    <div class="axis-name" style="color: var(--x-axis); right: 10px; top: calc(50% - 20px);">X</div>
+    <div class="axis-name" style="color: var(--z-axis); left: calc(50% + 10px); top: 10px;">Z</div>
+
+    <div id="labelsBox"></div>
+
+    <div class="space-object" style="left: calc(50% + (-3 * 10%)); top: calc(50% + (-4 * 10%));">☄️</div>
+    <div class="space-object" style="left: calc(50% + (4 * 10%)); top: calc(50% + (2 * 10%));">🛰️</div>
+    <div class="space-object" style="left: calc(50% + (-2 * 10%)); top: calc(50% + (3 * 10%));">💎</div>
+
+    <div id="ufo">🛸</div>
+  </div>
+</div>
+
+<script>
+const grid = document.getElementById('mainGrid');
+
+function createLabels() {
+  const box = document.getElementById('labelsBox');
+  box.innerHTML = ''; 
+  
+  const totalWidth = grid.clientWidth;
+  const center = totalWidth / 2;
+  const step = totalWidth / 10; 
+
+  for (let i = -5; i <= 5; i++) {
+    if (i !== 0) {
+      // Цифры по оси X (прижаты к центру по вертикали)
+      const lblX = document.createElement('div');
+      lblX.className = 'label';
+      lblX.innerText = i;
+      lblX.style.left = (center + i * step) + 'px';
+      lblX.style.top = 'calc(50% + 14px)';
+      box.appendChild(lblX);
+    }
+
+    // Цифры по оси Z (прижаты к центру по горизонтали)
+    const lblZ = document.createElement('div');
+    lblZ.className = 'label';
+    lblZ.innerText = -i;
+    lblZ.style.left = 'calc(50% - 14px)';
+    lblZ.style.top = (center + i * step) + 'px';
+    box.appendChild(lblZ);
+  }
+}
+
+function moveUFO() {
+  const x = parseFloat(document.getElementById('inX').value) || 0;
+  const z = parseFloat(document.getElementById('inZ').value) || 0;
+  const ufo = document.getElementById('ufo');
+
+  const posX = x * 10;
+  const posZ = -z * 10;
+
+  ufo.style.left = `calc(50% + ${posX}%)`;
+  ufo.style.top = `calc(50% + ${posZ}%)`;
+  ufo.style.transform = 'translate(-50%, -50%)'; 
+}
+
+// Пересчитываем метки при изменении размеров экрана
+window.addEventListener('resize', createLabels);
+
+// Стартовая инициализация
+createLabels();
+moveUFO();
+</script>
+</body>
+</html>
